@@ -28,7 +28,6 @@ namespace RdpSafetyHelper.Core
     {
         private const int MaxAddressLength = 200;
         private static readonly string[] AddressSettings = { "full address", "alternate full address", "gatewayhostname" };
-        private static readonly string[] ProgramSettings = { "alternate shell", "remoteapplicationprogram", "remoteapplicationcmdline" };
 
         public static RdpReport Analyze(RdpFile file, bool isFromInternet)
         {
@@ -37,7 +36,7 @@ namespace RdpSafetyHelper.Core
                 .Concat(SignatureFindings(file, signature))
                 .Concat(SettingFindings(file))
                 .Concat(isFromInternet
-                    ? new[] { new Finding(Severity.Caution, "Windows marked this file as coming from the internet or an email.") }
+                    ? new[] { new Finding(Severity.Caution, "Windows marked this file as coming from the internet or an email. A signed copy loses that mark.", StaysInCopy: true) }
                     : new Finding[0])
                 .OrderByDescending(f => f.Severity)
                 .ToList();
@@ -55,9 +54,10 @@ namespace RdpSafetyHelper.Core
         private static IReadOnlyList<string> Destinations(RdpFile file) =>
             file.Values("full address").Select(a => (Label: "", Address: a))
                 .Concat(file.Values("alternate full address").Where(_ => HasSecondAddress(file)).Select(a => (Label: "alternate: ", Address: a)))
+                .Concat(file.Values("server port").Where(p => p != "3389" && !file.IsZero("server port")).Select(p => (Label: "port: ", Address: p)))
                 .Concat(file.Values("gatewayhostname").Select(a => (Label: "gateway: ", Address: a)))
                 .Where(d => d.Address.Length > 0)
-                .Select(d => d.Label + TextSafety.Clean(d.Address))
+                .Select(d => d.Label + TextSafety.Full(d.Address))
                 .ToList();
 
         private static IEnumerable<Finding> AddressFindings(RdpFile file)
@@ -73,6 +73,8 @@ namespace RdpSafetyHelper.Core
                 yield return new(Severity.Danger, "An address contains hidden characters. It can't be signed.", BlocksSigning: true);
             if (addresses.Any(a => a.Length > MaxAddressLength))
                 yield return new(Severity.Danger, "An address is unusually long, which can hide where it leads. It can't be signed.", BlocksSigning: true);
+            if (file.Settings.Any(s => s.Value.Length > TextSafety.MaxValueLength && !s.Is("signature") && !s.Is("signscope")))
+                yield return new(Severity.Danger, "A setting is unusually long, which can hide what it does. It can't be signed.", BlocksSigning: true);
             if (HasSecondAddress(file))
                 yield return new(Severity.Danger, "There is a second, different computer address. Remote Desktop may use that one instead.", StaysInCopy: true);
             if (addresses.Any(a => a.IndexOf("xn--", StringComparison.OrdinalIgnoreCase) >= 0 || a.Any(ch => ch > 127)))
@@ -95,8 +97,10 @@ namespace RdpSafetyHelper.Core
             bool IsCovered(string name) => signature.CoveredSettings.Contains(name, StringComparer.OrdinalIgnoreCase);
             var redirections = Redirections.All.Where(r => r.IsRequestedBy(file)
                 && (r.IsMissingFrom(file) || file.Settings.Any(s => r.Controls(s) && !IsCovered(s.Name)))).Select(r => r.Label);
-            var settings = AddressSettings.Concat(ProgramSettings).Concat(new[] { "kdcproxyname", "authentication level", "enablecredsspsupport" })
-                .Where(n => file.Value(n).Length > 0 && !IsCovered(n));
+            var settings = AddressSettings.Concat(new[] { "server port", "authentication level", "enablecredsspsupport" })
+                .Where(n => file.Value(n).Length > 0)
+                .Concat(UnusualSettings.Find(file).Select(s => s.Name))
+                .Where(n => !IsCovered(n)).Select(TextSafety.Clean);
             var uncovered = redirections.Concat(settings).ToList();
             if (uncovered.Count > 0)
                 yield return new(Severity.Caution,
@@ -109,12 +113,8 @@ namespace RdpSafetyHelper.Core
                 yield return new(Severity.Danger, "Remote Desktop is told to connect even if the computer can't prove its identity. The copy asks first instead.");
             if (file.IsZero("enablecredsspsupport"))
                 yield return new(Severity.Caution, "Network Level Authentication support is turned off.", StaysInCopy: true);
-            if (file.Settings.Any(s => s.Name.StartsWith("password 51", StringComparison.OrdinalIgnoreCase)))
-                yield return new(Severity.Caution, "The file contains a saved password.", StaysInCopy: true);
-            foreach (var name in ProgramSettings.Where(n => file.Value(n).Length > 0))
-                yield return new(Severity.Caution, $"A program starts on the remote computer ({name}): " + TextSafety.Clean(file.Value(name)), StaysInCopy: true);
-            if (file.Value("kdcproxyname").Length > 0)
-                yield return new(Severity.Caution, "Sign-in goes through a proxy: " + TextSafety.Clean(file.Value("kdcproxyname")), StaysInCopy: true);
+            foreach (var setting in UnusualSettings.Find(file))
+                yield return new(Severity.Caution, UnusualSettings.Describe(setting), StaysInCopy: true);
             if (file.UnreadableLines.Count > 0)
                 yield return new(Severity.Caution, "Some lines could not be read. They are left out of the copy.");
         }

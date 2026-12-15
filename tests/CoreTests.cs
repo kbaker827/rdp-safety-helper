@@ -108,7 +108,7 @@ namespace RdpSafetyHelper.Tests
             var text = File.ReadAllText(copy.FullPath);
             var report = Report(text);
             Assert.Equal(SignatureState.UnverifiedPublisher, report.Signature.State);
-            Assert.Equal("RDP Helper Test, \"Quoted\"", report.Signature.Publisher);
+            Assert.Equal("RDP Helper Test, \"Quoted\" (not confirmed)", report.Signature.Publisher);
             Assert.True(report.Findings.Any(f => f.Text.Contains("does not protect") && f.Text.Contains("Cameras")));
 
             Assert.Equal(SignatureState.Invalid, Report(text.Replace("server01", "evil01")).Signature.State);
@@ -222,6 +222,15 @@ namespace RdpSafetyHelper.Tests
         [Fact]
         public void Analyze_BlocksSigningVeryLongAddresses() =>
             Assert.False(Report("full address:s:server01." + new string('a', 220) + ".evil").CanSign);
+
+        [Fact]
+        public void ConfirmationKey_IncludesWhatIsStillShared()
+        {
+            var entry = new FileEntry("a.rdp", RdpFile.Parse("full address:s:x"), Report("full address:s:x"), null, new string[0], "");
+            var sharing = entry with { KeepIds = new[] { "drives" } };
+            Assert.NotEqual(entry.ConfirmationKey, sharing.ConfirmationKey);
+            Assert.Equal("Drives", sharing.KeptText);
+        }
 
         private sealed class FakePrompt : IAdminPrompt
         {

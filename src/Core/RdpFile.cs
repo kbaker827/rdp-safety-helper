@@ -16,6 +16,7 @@ namespace RdpSafetyHelper.Core
     public sealed class RdpFile
     {
         public const long MaxFileBytes = 1024 * 1024;
+        public const int MaxSettings = 1000;
 
         public IReadOnlyList<RdpSetting> Settings { get; }
         public IReadOnlyList<string> UnreadableLines { get; }
@@ -31,8 +32,24 @@ namespace RdpSafetyHelper.Core
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
             if (stream.Length > MaxFileBytes)
                 throw new InvalidDataException("This file is too large to be a normal RDP file.");
-            using var reader = new StreamReader(stream, new UTF8Encoding(false), detectEncodingFromByteOrderMarks: true);
-            return Parse(reader.ReadToEnd());
+            return Parse(Read(stream));
+        }
+
+        private static string Read(Stream stream)
+        {
+            try
+            {
+                var strict = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+                using var reader = new StreamReader(stream, strict, true, 4096, leaveOpen: true);
+                return reader.ReadToEnd();
+            }
+            catch (DecoderFallbackException)
+            {
+                // Older files use the PC's own text encoding, which matters for accented names.
+                stream.Position = 0;
+                using var reader = new StreamReader(stream, Encoding.Default, false, 4096, leaveOpen: true);
+                return reader.ReadToEnd();
+            }
         }
 
         public static RdpFile Parse(string text)
@@ -51,6 +68,8 @@ namespace RdpSafetyHelper.Core
                 else
                     unreadable.Add(line);
             }
+            if (settings.Count > MaxSettings)
+                throw new InvalidDataException("This file has far more settings than a normal RDP file.");
             if (settings.Count == 0)
                 throw new InvalidDataException("No Remote Desktop settings were found in this file.");
             return new RdpFile(settings, unreadable);

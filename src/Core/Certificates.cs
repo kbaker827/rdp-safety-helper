@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
@@ -28,19 +29,41 @@ namespace RdpSafetyHelper.Core
             store.Open(OpenFlags.ReadOnly);
             return store.Certificates.Cast<X509Certificate2>()
                 .Where(IsUsable)
-                .Select(c => new SigningCertificate(c, DisplayName(c), TrustProblem(c) is null, Usages(c).Contains(CodeSigningOid)))
+                .Select(c => new SigningCertificate(c, DisplayName(c), IsTrustedSafely(c), Usages(c).Contains(CodeSigningOid)))
                 .OrderByDescending(c => c.IsRecommended)
                 .ThenByDescending(c => c.IsCodeSigning)
                 .ThenByDescending(c => c.Certificate.NotAfter)
                 .ToList();
         }
 
-        private static bool IsUsable(X509Certificate2 certificate)
+        // One damaged certificate must not stop the program from starting.
+        private static bool IsTrustedSafely(X509Certificate2 certificate)
+        {
+            try
+            {
+                return TrustProblem(certificate) is null;
+            }
+            catch (Exception ex) when (ex is Win32Exception or CryptographicException)
+            {
+                return false;
+            }
+        }
+
+        // Organizations often sign RDP files with a server certificate, so both kinds count.
+        public static bool IsMeantForSigning(X509Certificate2 certificate)
         {
             var usages = Usages(certificate);
+            return usages.Count == 0 || usages.Contains(CodeSigningOid) || usages.Contains(ServerAuthOid);
+        }
+
+        public static bool IsCurrent(X509Certificate2 certificate) =>
+            certificate.NotBefore <= DateTime.Now && certificate.NotAfter > DateTime.Now;
+
+        private static bool IsUsable(X509Certificate2 certificate)
+        {
             return certificate.HasPrivateKey
-                && certificate.NotBefore <= DateTime.Now && certificate.NotAfter > DateTime.Now
-                && (usages.Contains(CodeSigningOid) || usages.Contains(ServerAuthOid))
+                && IsCurrent(certificate)
+                && Usages(certificate).Count > 0 && IsMeantForSigning(certificate)
                 && !string.Equals(DisplayName(certificate), "localhost", StringComparison.OrdinalIgnoreCase);
         }
 

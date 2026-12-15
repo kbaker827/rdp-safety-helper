@@ -39,6 +39,8 @@ namespace RdpSafetyHelper.UI
             _resources.ItemChecked += (_, _) => OnKeepChanged();
             _resources.SelectedIndexChanged += (_, _) => ShowRisk();
             _resources.Resize += (_, _) => FitColumns();
+            // Filling the column makes long addresses wrap instead of running off the edge.
+            _address.Dock = _publisher.Dock = DockStyle.Fill;
             _risk.AutoSize = false;
             _risk.Dock = DockStyle.Fill;
             _risk.Margin = new Padding(0, 6, 0, 0);

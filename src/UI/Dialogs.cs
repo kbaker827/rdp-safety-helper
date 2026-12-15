@@ -36,7 +36,7 @@ namespace RdpSafetyHelper.UI
         }
     }
 
-    internal sealed record Destination(string Key, string Address, IReadOnlyList<string> Concerns)
+    internal sealed record Destination(string Key, string Address, IReadOnlyList<string> Concerns, string KeptText)
     {
         public override string ToString() => Concerns.Count > 0 ? Address + "  (needs a closer look)" : Address;
     }
@@ -60,9 +60,7 @@ namespace RdpSafetyHelper.UI
                 ForeColor = Theme.DangerText, BorderStyle = BorderStyle.FixedSingle, AccessibleName = "What to check",
                 Margin = new Padding(0, 8, 0, 0),
             };
-            _list.SelectedIndexChanged += (_, _) => concerns.Text = _list.SelectedItem is not Destination d ? ""
-                : d.Concerns.Count == 0 ? "Nothing unusual stays in the copy."
-                : "These stay in the signed copy:\r\n- " + string.Join("\r\n- ", d.Concerns);
+            _list.SelectedIndexChanged += (_, _) => concerns.Text = _list.SelectedItem is Destination d ? Describe(d) : "";
             _list.Items.AddRange(destinations.Cast<object>().ToArray());
             var proceed = Theme.MakeButton("&Continue", isPrimary: true);
             proceed.DialogResult = DialogResult.OK;
@@ -86,7 +84,15 @@ namespace RdpSafetyHelper.UI
             stack.Controls.Add(MakeRow(proceed, cancel, all));
             Controls.Add(stack);
             CancelButton = cancel;
+            if (_list.Items.Count > 0)
+                _list.SelectedIndex = 0;
         }
+
+        private static string Describe(Destination destination) =>
+            "Still shared in the copy: " + (destination.KeptText.Length > 0 ? destination.KeptText : "nothing") + ".\r\n"
+            + (destination.Concerns.Count > 0
+                ? "Check before signing:\r\n- " + string.Join("\r\n- ", destination.Concerns)
+                : "No unusual settings were found.");
 
         private void TickAll()
         {

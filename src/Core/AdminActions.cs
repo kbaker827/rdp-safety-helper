@@ -85,6 +85,8 @@ namespace RdpSafetyHelper.Core
         {
             var problem = Certificates.TrustProblem(certificate);
             var needsRoot = problem is not null;
+            if (!Certificates.IsCurrent(certificate))
+                throw new InvalidOperationException("This certificate has expired or is not valid yet.");
             if (needsRoot && !Certificates.IsLimitedSelfSigned(certificate))
                 throw new InvalidOperationException(problem + " Install the issuer's certificate first.");
             if (!prompt.Confirm(TrustQuestion(certificate, needsRoot)))

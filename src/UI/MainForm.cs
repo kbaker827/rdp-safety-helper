@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -36,6 +37,7 @@ namespace RdpSafetyHelper.UI
         private readonly Label _status = Theme.MakeLabel("Drop RDP files or folders anywhere in this window.", Theme.Body, Theme.Muted, 0);
         private IReadOnlyList<FileEntry> _entries = new FileEntry[0];
         private string? _lastFolder;
+        private bool _isCopying;
 
         public MainForm(string[] startPaths)
         {
@@ -51,7 +53,7 @@ namespace RdpSafetyHelper.UI
             AllowDrop = true;
             BuildLayout();
             WireEvents();
-            LoadCertificates(null);
+            LoadCertificates(null, pickRecommended: true);
             SetBusy(false);
             Shown += async (_, _) => { if (startPaths.Length > 0) await AddPaths(startPaths); };
         }
@@ -116,7 +118,7 @@ namespace RdpSafetyHelper.UI
             FormClosing += (_, e) =>
             {
                 // Closing now could leave a half-made copy behind.
-                if (!UseWaitCursor)
+                if (!_isCopying || e.CloseReason != CloseReason.UserClosing)
                     return;
                 e.Cancel = true;
                 _status.Text = "Still working. Close the window when this finishes.";
@@ -125,15 +127,24 @@ namespace RdpSafetyHelper.UI
             DragDrop += async (_, e) => await AddPaths((string[])e.Data.GetData(DataFormats.FileDrop));
         }
 
-        private void LoadCertificates(SigningCertificate? preferred)
+        private void LoadCertificates(SigningCertificate? preferred, bool pickRecommended)
         {
-            var found = Certificates.FindForSigning();
+            IReadOnlyList<SigningCertificate> found;
+            try
+            {
+                found = Certificates.FindForSigning();
+            }
+            catch (CryptographicException ex)
+            {
+                found = new SigningCertificate[0];
+                _status.Text = "Your certificates could not be read: " + ex.Message;
+            }
             _certificates.Items.Clear();
             _certificates.Items.Add(DontSign);
             _certificates.Items.AddRange(found.Cast<object>().ToArray());
             // Only a trusted code-signing certificate is picked without the user choosing it.
             var choice = found.FirstOrDefault(c => c.Certificate.Thumbprint == preferred?.Certificate.Thumbprint)
-                ?? found.FirstOrDefault(c => c.IsRecommended);
+                ?? (pickRecommended ? found.FirstOrDefault(c => c.IsRecommended) : null);
             _certificates.SelectedIndex = choice is null ? 0 : _certificates.Items.IndexOf(choice);
         }
 
@@ -141,7 +152,7 @@ namespace RdpSafetyHelper.UI
         {
             using var dialog = new SetupDialog(_certificates.SelectedItem as SigningCertificate);
             dialog.ShowDialog(this);
-            LoadCertificates(dialog.Selected);
+            LoadCertificates(dialog.Selected, pickRecommended: false);
         }
 
         private async Task PickFiles()
@@ -177,9 +188,9 @@ namespace RdpSafetyHelper.UI
         {
             var signer = _certificates.SelectedItem as SigningCertificate;
             ISet<string> confirmed = new HashSet<string>();
-            var destinations = _entries.Select(e => e.Report).OfType<RdpReport>().Where(r => r.CanSign)
-                .GroupBy(r => r.ConfirmationKey)
-                .Select(g => new Destination(g.Key, g.First().DestinationText, g.First().SigningConcerns)).ToList();
+            var destinations = _entries.Where(e => e.Report?.CanSign == true)
+                .GroupBy(e => e.ConfirmationKey)
+                .Select(g => new Destination(g.Key, g.First().Report!.DestinationText, g.First().Report!.SigningConcerns, g.First().KeptText)).ToList();
             if (signer is not null && destinations.Count > 0)
             {
                 using var dialog = new ConfirmAddressesDialog(destinations, signer.Name);
@@ -187,6 +198,7 @@ namespace RdpSafetyHelper.UI
                     return;
                 confirmed = dialog.Confirmed;
             }
+            _isCopying = true;
             await RunBusy("Making copies...", async () =>
             {
                 var selected = SelectedIndex;
@@ -200,6 +212,7 @@ namespace RdpSafetyHelper.UI
                 return $"Copies made: {copies.Count}, signed: {copies.Count(c => c.IsSigned)}. They are in \"{SafeCopyWriter.FolderName}\" next to each original."
                     + (failed > 0 ? $" Failed: {failed}. See the Result column." : "");
             });
+            _isCopying = false;
         }
 
         private static (FileEntry Entry, SafeCopy? Copy) CopyOne(FileEntry entry, X509Certificate2? certificate, ISet<string> confirmed)
@@ -208,7 +221,7 @@ namespace RdpSafetyHelper.UI
                 return (entry with { Result = "Not readable" }, null);
             try
             {
-                var sign = report.CanSign && confirmed.Contains(report.ConfirmationKey);
+                var sign = report.CanSign && confirmed.Contains(entry.ConfirmationKey);
                 var copy = SafeCopyWriter.Create(entry.FullPath, content, new HashSet<string>(entry.KeepIds), sign ? certificate : null);
                 return (entry with { Result = copy.IsSigned ? "Copied and signed" : "Copied, not signed" }, copy);
             }
@@ -273,10 +286,10 @@ namespace RdpSafetyHelper.UI
         private static ListViewItem MakeItem(FileEntry entry) =>
             new(new[]
             {
-                Path.GetFileName(entry.FullPath), entry.Report?.DestinationText ?? "", entry.Report?.Signature.Publisher ?? "", entry.Status,
+                TextSafety.Clean(Path.GetFileName(entry.FullPath)), entry.Report?.DestinationText ?? "", entry.Report?.Signature.Publisher ?? "", entry.Status,
             })
             {
-                ToolTipText = entry.FullPath + "\n" + (entry.Problem ?? entry.Status),
+                ToolTipText = TextSafety.Full(entry.FullPath) + "\n" + TextSafety.Clean(entry.Report?.DestinationText ?? entry.Problem ?? "") + "\n" + entry.Status,
                 ForeColor = Theme.For(entry.Report?.Worst ?? Severity.Danger),
             };
 

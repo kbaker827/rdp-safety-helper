@@ -17,6 +17,12 @@ namespace RdpSafetyHelper.UI
             : Report is { } report ? $"{Theme.Word(report.Worst)}, asks for {report.Requested.Count}"
             : "Not readable";
 
+        /// <summary>What the user chose to keep sharing, in words.</summary>
+        public string KeptText => string.Join(", ", Redirections.All.Where(r => KeepIds.Contains(r.Id)).Select(r => r.Label));
+
+        /// <summary>Files share one confirmation only if everything that gets signed looks the same.</summary>
+        public string ConfirmationKey => Report?.ConfirmationKey + "\n" + KeptText;
+
         public static FileEntry Load(string path)
         {
             try

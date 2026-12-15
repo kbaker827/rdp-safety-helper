@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Security.Cryptography.Pkcs;
@@ -30,6 +31,8 @@ namespace RdpSafetyHelper.Core
                 return Invalid("The signature is incomplete.");
 
             var covered = scope.Value.Split(',').Select(n => n.Trim()).Where(n => n.Length > 0).ToList();
+            if (covered.Count > RdpFile.MaxSettings)
+                return Invalid("The signature is damaged.");
             if (file.RepeatedNames.Any(n => covered.Contains(n, StringComparer.OrdinalIgnoreCase) || IsSignatureSetting(n)))
                 return Invalid("A signed setting appears more than once.");
             var signed = covered.Select(file.Find).ToList();
@@ -42,7 +45,7 @@ namespace RdpSafetyHelper.Core
             {
                 return Verify(signature.Value, SignedContent(signed!, scope), covered);
             }
-            catch (Exception ex) when (ex is FormatException or CryptographicException)
+            catch (Exception ex) when (ex is FormatException or CryptographicException or Win32Exception)
             {
                 return Invalid("The file was changed after it was signed, or the signature is damaged.");
             }
@@ -66,11 +69,12 @@ namespace RdpSafetyHelper.Core
             if (cms.SignerInfos.Count != 1 || cms.SignerInfos[0].Certificate is not { } certificate)
                 return Invalid("The signature does not name a single publisher.");
 
-            var problem = Certificates.TrustProblem(certificate, cms.Certificates);
+            var problem = Certificates.TrustProblem(certificate, cms.Certificates)
+                ?? (Certificates.IsMeantForSigning(certificate) ? null : "The publisher's certificate is not meant for signing files.");
             var name = Certificates.DisplayName(certificate);
             return problem is null
                 ? new(SignatureState.Verified, name, $"Signed as \"{name}\", a name confirmed by \"{Certificates.IssuerName(certificate)}\". Check that this is exactly who you expect. A signature doesn't mean the file is safe.", certificate, covered)
-                : new(SignatureState.UnverifiedPublisher, name, problem, certificate, covered);
+                : new(SignatureState.UnverifiedPublisher, name + " (not confirmed)", problem, certificate, covered);
         }
 
         private static SignatureInfo Invalid(string reason) =>
