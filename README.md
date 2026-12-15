@@ -8,7 +8,7 @@ Based on Microsoft's
 
 ## Use it
 
-1. Build the program (see [Build and test](#build-and-test)), then open `dist\RdpSafetyHelper.exe`.
+1. Download `RdpSafetyHelper.exe` from [Releases](https://github.com/kbaker827/rdp-safety-helper/releases) and open it.
    The EXE runs on Windows 11 with nothing to install.
 2. Drop RDP files or folders on the window. Nothing is changed yet.
 3. Choose a certificate next to **Sign as**. A trusted code-signing certificate is picked for you.
