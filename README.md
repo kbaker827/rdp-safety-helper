@@ -8,6 +8,33 @@ the copies so people see your organization's name instead of "Unknown publisher"
 Based on Microsoft's
 [Understanding security warnings when opening Remote Desktop files](https://learn.microsoft.com/windows-server/remote/remote-desktop-services/remotepc/understanding-security-warnings).
 
+## What's new
+
+### 1.0.2
+
+Security fixes:
+
+- Unusual settings, such as one that can redirect the connection to another computer, are listed before you sign.
+- Program commands are shown in full. A file with an extremely long setting can't be signed.
+- A publisher name that can't be proven is marked "(not confirmed)".
+- More kinds of invisible characters in an address block signing.
+- The confirm step lists what is still shared, and says if the file came from the internet.
+
+Other changes:
+
+- Added an app icon.
+- Fixed a crafted file that could freeze the window.
+- Fixed a damaged certificate that could stop the app from starting.
+- Fixed Certificate setup switching "Don't sign" back to signing.
+- Fixed garbled accented names in copies of older files.
+- An expired certificate can no longer be added to the PC's trusted list.
+
+### 1.0.1
+
+- First version: checks RDP files, makes copies with local sharing turned off, and signs them.
+- Released under the MIT license.
+- Has known security problems. Use 1.0.2 or later.
+
 ## Use it
 
 1. Download `RdpSafetyHelper.exe` from [Releases](https://github.com/kbaker827/rdp-safety-helper/releases) and open it.
