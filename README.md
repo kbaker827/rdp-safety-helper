@@ -1,0 +1,53 @@
+# RDP Safety Helper
+
+Checks Remote Desktop (RDP) files, makes copies with local sharing turned off, and signs
+the copies so people see your organization's name instead of "Unknown publisher".
+
+Based on Microsoft's
+[Understanding security warnings when opening Remote Desktop files](https://learn.microsoft.com/windows-server/remote/remote-desktop-services/remotepc/understanding-security-warnings).
+
+## Use it
+
+1. Build the program (see [Build and test](#build-and-test)), then open `dist\RdpSafetyHelper.exe`.
+   The EXE runs on Windows 11 with nothing to install.
+2. Drop RDP files or folders on the window. Nothing is changed yet.
+3. Choose a certificate next to **Sign as**. A trusted code-signing certificate is picked for you.
+4. Click **Make safer copies** and tick the computers you recognize.
+
+Copies go in a `Safe RDP files` folder next to each original. Originals are never changed.
+
+To keep something on, such as the clipboard, select the file and tick it under **Keep sharing**.
+
+## Certificates
+
+**Certificate setup** can create a self-signed certificate, trust a certificate on this PC,
+save it for other PCs, and copy the entry for this Group Policy setting:
+
+> Computer Configuration > Administrative Templates > Windows Components > Remote Desktop
+> Services > Remote Desktop Connection Client > Specify thumbprints of certificates
+> representing trusted .rdp publishers
+
+- A certificate from your own certificate authority or a public issuer is the better choice.
+- Files from a trusted publisher open **without a warning**, so protect the private key.
+- Trust entries use SHA-256, which needs a recent Windows update on each PC.
+
+## Limits
+
+- It points out warning signs. It can't prove that a file is safe.
+- A signature doesn't cover the camera, microphone, location or USB settings.
+- It doesn't check whether a certificate has been revoked, because it never uses the network.
+
+## Status
+
+Checking, cleaning and signing are tested. The administrator actions (trusting a certificate,
+undoing that, and the old warning window) have not been tested on a real PC yet. Try them on
+a test PC first.
+
+## Build and test
+
+Needs the .NET SDK on Windows.
+
+```powershell
+dotnet test tests\RdpSafetyHelper.Tests.csproj
+dotnet build src\RdpSafetyHelper.csproj -c Release -o dist
+```
