@@ -8,6 +8,8 @@ the copies so people see your organization's name instead of "Unknown publisher"
 Based on Microsoft's
 [Understanding security warnings when opening Remote Desktop files](https://learn.microsoft.com/windows-server/remote/remote-desktop-services/remotepc/understanding-security-warnings).
 
+![The main window, with a suspicious file selected and its warnings listed](docs/images/main-window.png)
+
 ## What's new
 
 ### 1.1.0
@@ -50,6 +52,8 @@ Other changes:
 3. Choose a certificate next to **Sign as**. A trusted code-signing certificate is picked for you.
 4. Click **Make safer copies** and tick the computers you recognize.
 
+   <img src="docs/images/confirm-computers.png" alt="The confirm window, listing what to check before signing a suspicious file" width="500">
+
 Copies go in a `Safe RDP files` folder next to each original. Originals are never changed.
 
 To keep something on, such as the clipboard, select the file and tick it under **Keep sharing**.
@@ -72,6 +76,8 @@ save it for other PCs, and copy the entry for this Group Policy setting:
 - A certificate from your own certificate authority or a public issuer is the better choice.
 - Files from a trusted publisher open **without a warning**, so protect the private key.
 - Trust entries use SHA-256, which needs a recent Windows update on each PC.
+
+<img src="docs/images/certificate-setup.png" alt="The Certificate setup window" width="500">
 
 ## Limits
 
