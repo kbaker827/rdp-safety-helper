@@ -51,3 +51,7 @@ Needs the .NET SDK on Windows.
 dotnet test tests\RdpSafetyHelper.Tests.csproj
 dotnet build src\RdpSafetyHelper.csproj -c Release -o dist
 ```
+
+## License
+
+[MIT](LICENSE)
