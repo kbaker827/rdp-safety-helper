@@ -10,6 +10,13 @@ Based on Microsoft's
 
 ## What's new
 
+### 1.1.0
+
+- Added a Help menu.
+- **Check for updates** tells you if there is a newer version and offers to open the download page.
+- **About** shows the version, what the app does and a link to this page.
+- Fixed column headings that were squashed until a file was added.
+
 ### 1.0.2
 
 Security fixes:
@@ -46,6 +53,12 @@ Other changes:
 Copies go in a `Safe RDP files` folder next to each original. Originals are never changed.
 
 To keep something on, such as the clipboard, select the file and tick it under **Keep sharing**.
+
+## Updates
+
+**Help > Check for updates** asks GitHub for the list of versions and offers to open the download
+page if there is a newer one. It runs only when you click it, and it never downloads or replaces
+the EXE itself. The app doesn't use the network for anything else.
 
 ## Certificates
 

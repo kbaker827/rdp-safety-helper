@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading.Tasks;
@@ -31,6 +32,7 @@ namespace RdpSafetyHelper.UI
         };
         private readonly Button _add = Theme.MakeButton("&Add files...");
         private readonly Button _addFolder = Theme.MakeButton("Add &folder...");
+        private readonly Button _help;
         private readonly Button _setup = Theme.MakeButton("&Certificate setup...");
         private readonly Button _open = Theme.MakeButton("&Open copies folder");
         private readonly Button _run = Theme.MakeButton("&Make safer copies", isPrimary: true);
@@ -52,11 +54,12 @@ namespace RdpSafetyHelper.UI
             MinimumSize = new Size(940, 580);
             StartPosition = FormStartPosition.CenterScreen;
             AllowDrop = true;
+            _help = HelpMenu.MakeButton(CheckForUpdates);
             BuildLayout();
             WireEvents();
             LoadCertificates(null, pickRecommended: true);
             SetBusy(false);
-            Shown += async (_, _) => { if (startPaths.Length > 0) await AddPaths(startPaths); };
+            Shown += async (_, _) => { FitColumns(); if (startPaths.Length > 0) await AddPaths(startPaths); };
         }
 
         private int SelectedIndex => _files.SelectedIndices.Count > 0 ? _files.SelectedIndices[0] : -1;
@@ -73,7 +76,7 @@ namespace RdpSafetyHelper.UI
                 Image = Theme.LoadIcon(64).ToBitmap(), SizeMode = PictureBoxSizeMode.Zoom, Size = new Size(38, 38),
                 Margin = new Padding(0, 0, 10, 0), TabStop = false,
             };
-            header.Controls.AddRange(new Control[] { logo, title, _add, _addFolder });
+            header.Controls.AddRange(new Control[] { logo, title, _add, _addFolder, _help });
 
             var split = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, Padding = new Padding(20, 16, 20, 0) };
             split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 56));
@@ -159,6 +162,26 @@ namespace RdpSafetyHelper.UI
             using var dialog = new SetupDialog(_certificates.SelectedItem as SigningCertificate);
             dialog.ShowDialog(this);
             LoadCertificates(dialog.Selected, pickRecommended: false);
+        }
+
+        private Task CheckForUpdates()
+        {
+            var before = _status.Text;
+            return RunBusy("Checking for updates...", async () =>
+            {
+                try
+                {
+                    var newest = await UpdateCheck.GetNewestAsync();
+                    UseWaitCursor = false;
+                    HelpMenu.ShowResult(this, newest);
+                }
+                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidDataException)
+                {
+                    UseWaitCursor = false;
+                    HelpMenu.ShowProblem(this, ex);
+                }
+                return before;
+            });
         }
 
         private async Task PickFiles()
@@ -267,7 +290,7 @@ namespace RdpSafetyHelper.UI
         private void SetBusy(bool isBusy)
         {
             UseWaitCursor = isBusy;
-            foreach (var control in new Control[] { _add, _addFolder, _setup, _certificates, _details, _files })
+            foreach (var control in new Control[] { _add, _addFolder, _help, _setup, _certificates, _details, _files })
                 control.Enabled = !isBusy;
             _run.Enabled = !isBusy && _entries.Any(e => e.IsReady);
             _open.Enabled = !isBusy && _lastFolder is not null;

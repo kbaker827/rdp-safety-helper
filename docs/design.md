@@ -37,6 +37,8 @@ Source: https://learn.microsoft.com/windows-server/remote/remote-desktop-service
 - The copy never keeps `authentication level:i:0` (connect without an identity check). It uses 2 (ask first).
 - Risky settings that stay in a signed copy are listed at the confirm step.
 - Files with repeated settings are not copied, because the real value is unclear.
+- Help > Check for updates is the only network use. It runs on request, reads the GitHub release list
+  (the "latest" address skips pre-releases), and only opens a page built from the checked version number.
 - Certificate checks use no network. The elevated process asks for confirmation itself.
 - Only root certificates this program added are removed when trust is undone.
 
