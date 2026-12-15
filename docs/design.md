@@ -40,6 +40,13 @@ Source: https://learn.microsoft.com/windows-server/remote/remote-desktop-service
 - Certificate checks use no network. The elevated process asks for confirmation itself.
 - Only root certificates this program added are removed when trust is undone.
 
+## Changed in 1.0.2
+
+- Any setting that is not on a list of ordinary ones is shown before signing.
+- What is still shared is listed at the confirm step.
+- Text that is signed is shown in full, or the file can't be signed.
+- Unproven publisher names are marked "(not confirmed)".
+
 ## Facts checked on Windows 11 (build 26200)
 
 - `rdpsign /sha256` needs the **SHA-1** thumbprint. The SHA-256 hash gives 0x80092004.

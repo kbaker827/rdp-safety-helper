@@ -1,3 +1,5 @@
+<img src="assets/logo.png" alt="" width="96" height="96">
+
 # RDP Safety Helper
 
 Checks Remote Desktop (RDP) files, makes copies with local sharing turned off, and signs
@@ -35,7 +37,8 @@ save it for other PCs, and copy the entry for this Group Policy setting:
 
 - It points out warning signs. It can't prove that a file is safe.
 - A signature doesn't cover the camera, microphone, location or USB settings.
-- It doesn't check whether a certificate has been revoked, because it never uses the network.
+- It doesn't check whether a certificate has been revoked. That would mean contacting addresses
+  named in a file that may be hostile.
 
 ## Status
 
@@ -51,6 +54,8 @@ Needs the .NET SDK on Windows.
 dotnet test tests\RdpSafetyHelper.Tests.csproj
 dotnet build src\RdpSafetyHelper.csproj -c Release -o dist
 ```
+
+`assets\make-icon.ps1` draws the icon and logo.
 
 ## License
 

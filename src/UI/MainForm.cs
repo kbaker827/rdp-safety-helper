@@ -44,6 +44,7 @@ namespace RdpSafetyHelper.UI
             AutoScaleDimensions = new SizeF(96, 96);
             AutoScaleMode = AutoScaleMode.Dpi;
             Text = "RDP Safety Helper";
+            Icon = Theme.LoadIcon(SystemInformation.IconSize.Width);
             Font = Theme.Body;
             BackColor = Theme.Paper;
             ForeColor = Theme.Ink;
@@ -67,7 +68,12 @@ namespace RdpSafetyHelper.UI
             var header = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, BackColor = Theme.Ink, Padding = new Padding(20, 14, 20, 14) };
             var title = Theme.MakeLabel("RDP Safety Helper", Theme.Title, Color.White, 0);
             title.Margin = new Padding(0, 0, 28, 0);
-            header.Controls.AddRange(new Control[] { title, _add, _addFolder });
+            var logo = new PictureBox
+            {
+                Image = Theme.LoadIcon(64).ToBitmap(), SizeMode = PictureBoxSizeMode.Zoom, Size = new Size(38, 38),
+                Margin = new Padding(0, 0, 10, 0), TabStop = false,
+            };
+            header.Controls.AddRange(new Control[] { logo, title, _add, _addFolder });
 
             var split = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, Padding = new Padding(20, 16, 20, 0) };
             split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 56));

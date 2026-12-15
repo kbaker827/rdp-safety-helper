@@ -19,6 +19,13 @@ namespace RdpSafetyHelper.UI
         public static readonly Font Heading = new("Segoe UI Semibold", 13f);
         public static readonly Font Title = new("Segoe UI Semibold", 17f);
 
+        /// <summary>The app icon at the closest available size.</summary>
+        public static Icon LoadIcon(int size)
+        {
+            using var stream = typeof(Theme).Assembly.GetManifestResourceStream("icon.ico")!;
+            return new Icon(stream, size, size);
+        }
+
         public static Color For(Severity severity) => severity switch
         {
             Severity.Danger => DangerText,
