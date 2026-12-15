@@ -66,18 +66,47 @@ the EXE itself. The app doesn't use the network for anything else.
 
 ## Certificates
 
-**Certificate setup** can create a self-signed certificate, trust a certificate on this PC,
-save it for other PCs, and copy the entry for this Group Policy setting:
-
-> Computer Configuration > Administrative Templates > Windows Components > Remote Desktop
-> Services > Remote Desktop Connection Client > Specify thumbprints of certificates
-> representing trusted .rdp publishers
-
-- A certificate from your own certificate authority or a public issuer is the better choice.
-- Files from a trusted publisher open **without a warning**, so protect the private key.
-- Trust entries use SHA-256, which needs a recent Windows update on each PC.
+You need a certificate to sign files. One from your own certificate authority or a public issuer
+is the better choice, because other PCs can already trust it. You can also create one in the app.
 
 <img src="docs/images/certificate-setup.png" alt="The Certificate setup window" width="500">
+
+### Use a certificate you already have
+
+1. Install it, with its private key, in your Personal certificate store.
+2. Open the app again and choose it next to **Sign as**.
+
+It must be valid and meant for code signing or server authentication.
+
+### Create one in the app
+
+1. Click **Certificate setup...**, then **Create self-signed...**.
+2. Type your organization's name. This is the name people will see. Click **Create**.
+3. Close the setup window. The new certificate is selected next to **Sign as**.
+
+It lasts three years. Its private key can't be exported, so it can't be backed up or moved to
+another PC. If you lose that PC or Windows account, create a new certificate and have your PCs
+trust that one instead.
+
+### Get it trusted
+
+People see a warning on your signed files until their PC trusts the certificate. These buttons
+are in **Certificate setup**:
+
+- **One PC:** click **Trust on this PC...**. It needs administrator rights and applies to everyone
+  who uses that PC. A self-signed certificate is also added to the PC's trusted root certificates.
+- **Many PCs, with Group Policy:**
+  1. Click **Copy Group Policy entry** and paste it into this setting. Separate several entries with commas.
+
+     > Computer Configuration > Administrative Templates > Windows Components > Remote Desktop
+     > Services > Remote Desktop Connection Client > Specify thumbprints of certificates
+     > representing trusted .rdp publishers
+
+  2. If the certificate is self-signed, click **Save for other PCs...** and add the saved file to
+     Trusted Root Certification Authorities on those PCs. The file doesn't contain the private key.
+
+Files from a trusted publisher open **without a warning**, so protect the PC and account that hold
+the private key. Trust entries use SHA-256, which needs a recent Windows update on each PC.
 
 ## Limits
 
