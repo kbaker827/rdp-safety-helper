@@ -12,6 +12,12 @@ Based on Microsoft's
 
 ## What's new
 
+### 1.2.0
+
+- Added **Import certificate** to Certificate setup, for a certificate from your own certificate authority
+  or a public issuer. It opens the Windows import wizard, so the app never sees the file's password.
+- Certificates installed for the whole PC are listed too, if your account can use their private key.
+
 ### 1.1.0
 
 - Added a Help menu.
@@ -73,10 +79,18 @@ is the better choice, because other PCs can already trust it. You can also creat
 
 ### Use a certificate you already have
 
-1. Install it, with its private key, in your Personal certificate store.
-2. Open the app again and choose it next to **Sign as**.
+This can come from your own certificate authority or a public issuer.
 
-It must be valid and meant for code signing or server authentication.
+1. Click **Certificate setup...**, then **Import certificate...**, and choose the `.pfx` or `.p12` file.
+2. Follow the Windows wizard. Keep **Current User** and the automatic store choice. Windows asks for
+   the file's password, and the app never sees it.
+3. Close the setup window. The certificate is selected next to **Sign as**.
+
+It must include its private key, not be expired, and be meant for code signing or server authentication.
+
+You don't need to import a certificate that is already in your Personal store. One installed for the
+whole PC is listed too, if your account is allowed to use its private key. Keys on a USB token should
+also work once Windows shows the certificate in your Personal store, but that hasn't been tested.
 
 ### Create one in the app
 

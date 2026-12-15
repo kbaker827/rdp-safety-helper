@@ -9,7 +9,7 @@
     <Prefer32Bit>false</Prefer32Bit>
     <AssemblyName>RdpSafetyHelper</AssemblyName>
     <RootNamespace>RdpSafetyHelper</RootNamespace>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Copyright>Copyright (c) 2026 goofoo. MIT License.</Copyright>
     <Product>RDP Safety Helper</Product>
     <AssemblyTitle>RDP Safety Helper</AssemblyTitle>

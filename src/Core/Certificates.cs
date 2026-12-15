@@ -7,11 +7,11 @@ using System.Security.Cryptography.X509Certificates;
 
 namespace RdpSafetyHelper.Core
 {
-    public sealed record SigningCertificate(X509Certificate2 Certificate, string Name, bool IsTrusted, bool IsCodeSigning)
+    public sealed record SigningCertificate(X509Certificate2 Certificate, string Name, bool IsTrusted, bool IsCodeSigning, bool IsWholePc = false)
     {
         public bool IsRecommended => IsTrusted && IsCodeSigning;
         public override string ToString() =>
-            $"{Name} (expires {Certificate.NotAfter:d}{(IsTrusted ? "" : ", not trusted on this PC")})";
+            $"{Name} (expires {Certificate.NotAfter:d}{(IsTrusted ? "" : ", not trusted on this PC")}{(IsWholePc ? ", installed for the whole PC" : "")})";
     }
 
     public static class Certificates
@@ -22,18 +22,60 @@ namespace RdpSafetyHelper.Core
         private const int KeyBits = 3072;
         private const int SelfSignedYears = 3;
 
-        /// <summary>Certificates in the user's Personal store that can sign RDP files, best first.</summary>
-        public static IReadOnlyList<SigningCertificate> FindForSigning()
-        {
-            using var store = new X509Store(StoreName.My, StoreLocation.CurrentUser);
-            store.Open(OpenFlags.ReadOnly);
-            return store.Certificates.Cast<X509Certificate2>()
-                .Where(IsUsable)
-                .Select(c => new SigningCertificate(c, DisplayName(c), IsTrustedSafely(c), Usages(c).Contains(CodeSigningOid)))
+        /// <summary>
+        /// Certificates that can sign RDP files, best first. They come from the user's Personal store
+        /// and, if this account may use the key, from the whole PC's Personal store.
+        /// </summary>
+        public static IReadOnlyList<SigningCertificate> FindForSigning() =>
+            Choose(ReadPersonal(StoreLocation.CurrentUser), ReadWholePc(), CanUseKey);
+
+        internal static IReadOnlyList<SigningCertificate> Choose(
+            IEnumerable<X509Certificate2> own, IEnumerable<X509Certificate2> wholePc, Func<X509Certificate2, bool> canUseKey) =>
+            own.Where(IsUsable).Select(c => (Certificate: c, IsWholePc: false))
+                .Concat(wholePc.Where(c => IsUsable(c) && canUseKey(c)).Select(c => (Certificate: c, IsWholePc: true)))
+                .GroupBy(c => c.Certificate.Thumbprint)
+                .Select(g => g.First())
+                .Select(c => new SigningCertificate(
+                    c.Certificate, DisplayName(c.Certificate), IsTrustedSafely(c.Certificate),
+                    Usages(c.Certificate).Contains(CodeSigningOid), c.IsWholePc))
                 .OrderByDescending(c => c.IsRecommended)
                 .ThenByDescending(c => c.IsCodeSigning)
                 .ThenByDescending(c => c.Certificate.NotAfter)
                 .ToList();
+
+        /// <summary>Opens the private key to see whether Windows lets this account use it.</summary>
+        internal static bool CanUseKey(X509Certificate2 certificate)
+        {
+            try
+            {
+                using var rsa = certificate.GetRSAPrivateKey();
+                using var ecdsa = rsa is null ? certificate.GetECDsaPrivateKey() : null;
+                return rsa is not null || ecdsa is not null;
+            }
+            catch (CryptographicException)
+            {
+                return false;
+            }
+        }
+
+        private static IReadOnlyList<X509Certificate2> ReadPersonal(StoreLocation location)
+        {
+            using var store = new X509Store(StoreName.My, location);
+            store.Open(OpenFlags.ReadOnly);
+            return store.Certificates.Cast<X509Certificate2>().ToList();
+        }
+
+        // The whole-PC store is an extra, so a problem with it must not hide the user's own certificates.
+        private static IReadOnlyList<X509Certificate2> ReadWholePc()
+        {
+            try
+            {
+                return ReadPersonal(StoreLocation.LocalMachine);
+            }
+            catch (CryptographicException)
+            {
+                return new X509Certificate2[0];
+            }
         }
 
         // One damaged certificate must not stop the program from starting.

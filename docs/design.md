@@ -39,6 +39,8 @@ Source: https://learn.microsoft.com/windows-server/remote/remote-desktop-service
 - Files with repeated settings are not copied, because the real value is unclear.
 - Help > Check for updates is the only network use. It runs on request, reads the GitHub release list
   (the "latest" address skips pre-releases), and only opens a page built from the checked version number.
+- Importing uses Windows' own wizard, so the app never handles the file's password.
+- rdpsign also looks in the whole-PC Personal store. Those certificates are listed only if the key opens.
 - Certificate checks use no network. The elevated process asks for confirmation itself.
 - Only root certificates this program added are removed when trust is undone.
 

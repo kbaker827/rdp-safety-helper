@@ -14,9 +14,12 @@ namespace RdpSafetyHelper.UI
         private const int TextWidth = 570;
         private readonly RdpPolicy _policy = RdpPolicy.ThisComputer();
         private readonly Label _certificate = MakeParagraph("", Theme.Ink, TextWidth);
+        private readonly Label _hint = MakeParagraph(
+            "A certificate from your organization or a public issuer works best. Import it if you have it as a file.", Theme.Muted, TextWidth);
         private readonly Label _trust = MakeParagraph("", Theme.Muted, TextWidth);
         private readonly Label _dialog = MakeParagraph("", Theme.Muted, TextWidth);
         private readonly Button _create = Theme.MakeButton("&Create self-signed...");
+        private readonly Button _import = Theme.MakeButton("&Import certificate...");
         private readonly Button _trustButton = Theme.MakeButton("Trust");
         private readonly Button _save = Theme.MakeButton("&Save for other PCs...");
         private readonly Button _copy = Theme.MakeButton("Copy &Group Policy entry");
@@ -29,6 +32,7 @@ namespace RdpSafetyHelper.UI
             Selected = selected;
             _certificate.Font = Theme.Strong;
             _create.Click += (_, _) => Try(CreateCertificate);
+            _import.Click += (_, _) => Try(ImportCertificate);
             _trustButton.Click += async (_, _) => await TryElevated(ChangeTrust);
             _save.Click += (_, _) => Try(SaveCertificate);
             _copy.Click += (_, _) => Try(CopyPolicyEntry);
@@ -42,10 +46,8 @@ namespace RdpSafetyHelper.UI
             var stack = Theme.MakeStack(20);
             stack.Controls.Add(Theme.MakeLabel("Signing certificate", Theme.Heading, Theme.Ink, 6));
             stack.Controls.Add(_certificate);
-            stack.Controls.Add(MakeParagraph(
-                "A certificate from your organization or a public issuer works best. Install it in your Personal store, then reopen this window.",
-                Theme.Muted, TextWidth));
-            stack.Controls.Add(MakeRow(_create, _save));
+            stack.Controls.Add(_hint);
+            stack.Controls.Add(MakeRow(_import, _create, _save));
             stack.Controls.Add(MakeHeading("Trusted publisher"));
             stack.Controls.Add(_trust);
             stack.Controls.Add(MakeRow(_trustButton, _copy));
@@ -121,6 +123,24 @@ namespace RdpSafetyHelper.UI
                 return;
             var certificate = Certificates.CreateSelfSigned(dialog.PublisherName);
             Selected = new SigningCertificate(certificate, Certificates.DisplayName(certificate), IsTrusted: false, IsCodeSigning: true);
+        }
+
+        private void ImportCertificate()
+        {
+            using var dialog = new OpenFileDialog { Filter = "Certificate with private key (*.pfx;*.p12)|*.pfx;*.p12", Title = "Import certificate" };
+            if (dialog.ShowDialog(this) == DialogResult.OK)
+                ImportFile(dialog.FileName);
+        }
+
+        private void ImportFile(string path)
+        {
+            var before = Certificates.FindForSigning();
+            CertificateImport.Run(Handle, path);
+            var imported = CertificateImport.FindNew(before, Certificates.FindForSigning());
+            Selected = imported ?? Selected;
+            _hint.Text = imported is not null ? "The imported certificate is ready to use."
+                : "No new signing certificate was added. To sign, it needs its private key, must not be expired, and must be meant for "
+                + "code signing or server authentication.";
         }
 
         private async Task ChangeTrust()
