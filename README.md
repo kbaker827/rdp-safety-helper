@@ -2,6 +2,8 @@
 
 # RDP Safety Helper
 
+[![Buy Me a Coffee](https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png)](https://buymeacoffee.com/goofoo)
+
 Checks Remote Desktop (RDP) files, makes copies with local sharing turned off, and signs
 the copies so people see your organization's name instead of "Unknown publisher".
 
